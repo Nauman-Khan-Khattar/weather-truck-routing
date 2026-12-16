@@ -134,11 +134,13 @@ rest stops are not modelled.
 
 - Locations are geocoded offline from a bundled cities file, so typing in the
   form and submitting need no geocoding service.
-- Checkpoints that are close together share one forecast (0.1 degree grid).
-  All forecast points for the three routes and the heatmap are fetched in
-  batches of 100, in parallel: usually 3 to 6 weather requests per trip.
-- The heatmap grid gets coarser on longer trips so the number of forecast
-  points stays bounded.
+- Checkpoints and the heatmap share one weather grid. Its cell size grows with
+  trip length (0.3 to 1.2 degrees), so a trip needs about 60 to 150 forecast
+  locations, fetched in batches of 100 in parallel.
+- Each cell's forecast is cached for 30 minutes. A second search, or the same
+  trip with another departure time or load, needs few or no weather requests.
+  This matters because the free weather service counts every location as one
+  request and allows 600 a minute.
 - The browser receives the heatmap as one short string per grid cell. Moving
   the slider only restyles the cells whose level changed, on a canvas layer.
 - An identical request within 10 minutes is answered from cache.
@@ -159,5 +161,5 @@ rest stops are not modelled.
 
 - Routing: OSRM public server (free, no key).
 - Weather: Open-Meteo forecast API (free, no key).
-- Map tiles: CARTO light basemap (OpenStreetMap data).
+- Map tiles: OpenStreetMap.
 - City coordinates: kelvins/US-Cities-Database (MIT licence).

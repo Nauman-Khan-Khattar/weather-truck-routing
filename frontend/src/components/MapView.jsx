@@ -30,12 +30,9 @@ export default function MapView({ plan, selectedId, onSelect, hour, heatVisible 
   // Create the map once.
   useEffect(() => {
     const m = L.map(holder.current, { preferCanvas: true, zoomSnap: 0.5 }).setView([39.5, -98.35], 4);
-    // CARTO's light basemap: free, and quiet enough for the routes and heatmap to stand out.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(m);
     // The heatmap gets its own blurred pane under the routes.
     m.createPane('heat');

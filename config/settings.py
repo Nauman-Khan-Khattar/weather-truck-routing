@@ -165,7 +165,12 @@ HTTP_TIMEOUT_SECONDS = 20
 FAKE_PROVIDERS = os.environ.get("FAKE_PROVIDERS", "0") == "1"
 
 WEATHER_BATCH_SIZE = 100          # locations per weather request
-CHECKPOINT_GRID_DEGREES = 0.1     # checkpoints this close share one forecast (about 7 miles)
+# Weather grid: cell size grows with trip length between these bounds, so one
+# trip needs roughly 60 to 150 forecast locations (the free weather service
+# counts each location as a request and allows 600 a minute).
+MIN_GRID_DEGREES = 0.3
+MAX_GRID_DEGREES = 1.2
+MIN_CACHED_FORECAST_HOURS = 72
 MAX_FORECAST_HOURS = 120
 MAX_ROUTE_POINTS = 1500           # route shape points sent to the browser
 

@@ -35,6 +35,11 @@ def _get(url: str, params: dict, timeout: float) -> dict:
         response = _http.get(url, params=params, timeout=timeout)
         response.raise_for_status()
         return response.json()
+    except requests.HTTPError as exc:
+        host, code = url.split("/")[2], exc.response.status_code
+        if code == 429:
+            raise ProviderError(f"{host} is rate-limiting requests right now. Wait a minute and try again.") from exc
+        raise ProviderError(f"{host} answered with an error ({code}).") from exc
     except (requests.RequestException, ValueError) as exc:
         raise ProviderError(f"{url.split('/')[2]} could not be reached ({type(exc).__name__}).") from exc
 

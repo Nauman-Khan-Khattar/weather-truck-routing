@@ -5,6 +5,8 @@ from datetime import datetime, timedelta
 
 import numpy as np
 from django.conf import settings
+from django.core.cache import cache
+from django.utils import timezone
 
 from . import risk
 from .geo import cumulative_miles
@@ -44,32 +46,59 @@ def _simplify(points: list[tuple[float, float]], max_points: int) -> list[list[f
     return [[round(lat, 5), round(lon, 5)] for lat, lon in kept]
 
 
-def _heat_cells(routes: list[RawRoute], longest: float) -> tuple[list[tuple[float, float]], float]:
-    """Grid cells covering a band around every route, for the heatmap."""
-    # Coarser grid on longer trips keeps the number of forecast points bounded.
-    step = min(1.0, max(0.25, round(longest / 2400, 2)))
+def _grid_step(longest_miles: float) -> float:
+    """Size of a weather grid cell in degrees.
+
+    The free weather service counts every location as one request, so the
+    number of cells per trip has to stay small. Short trips get a fine grid,
+    long trips a coarser one.
+    """
+    return min(settings.MAX_GRID_DEGREES, max(settings.MIN_GRID_DEGREES, round(longest_miles / 1500, 2)))
+
+
+def _heat_cells(routes: list[RawRoute], step: float) -> list[tuple[float, float]]:
+    """Grid cells under every route plus one cell to the north and south."""
     cells = set()
     for route in routes:
         pts = np.asarray(route.points)
-        for lat, lon in pts[:: max(1, len(pts) // 400)]:
+        for lat, lon in pts[:: max(1, len(pts) // 600)]:
             base = _cell(lat, lon, step)
             for d_lat in (-step, 0.0, step):
-                for d_lon in (-step, 0.0, step):
-                    cells.add((round(base[0] + d_lat, 3), round(base[1] + d_lon, 3)))
-    return sorted(cells), step
+                cells.add((round(base[0] + d_lat, 3), base[1]))
+    return sorted(cells)
 
 
-def _weather_for(cells: list[tuple[float, float]], start: datetime, hours: int) -> dict:
-    """Fetch all cells, a few batches at a time in parallel."""
-    size = settings.WEATHER_BATCH_SIZE
-    batches = [cells[i : i + size] for i in range(0, len(cells), size)]
-    with ThreadPoolExecutor(max_workers=min(4, len(batches))) as pool:
-        parts = list(pool.map(lambda b: fetch_weather(b, start, hours), batches))
-    merged = {k: [] for k in ("wind", "gust", "rain", "snow", "temp")}
-    for part in parts:
-        for k in merged:
-            merged[k].extend(part[k])
-    return merged | {"calls": len(batches)}
+def _weather_for(cells: list[tuple[float, float]], epoch: datetime, hours: int) -> dict:
+    """Forecast for every cell, hour by hour from `epoch` (the current hour).
+
+    Each cell's forecast is cached for 30 minutes, so repeat searches, and
+    searches with a different departure time, cost few or no weather requests.
+    """
+    fields = ("wind", "gust", "rain", "snow", "temp")
+    stamp = epoch.strftime("%Y%m%d%H")
+    keys = {cell: f"wx:{stamp}:{cell[0]}:{cell[1]}" for cell in cells}
+    cached = cache.get_many(keys.values())
+    have = {cell: cached[key] for cell, key in keys.items() if key in cached and len(cached[key]["wind"]) >= hours}
+    missing = [cell for cell in cells if cell not in have]
+
+    calls = 0
+    if missing:
+        # Ask for at least three days, so later searches can reuse the answer.
+        span = max(hours, settings.MIN_CACHED_FORECAST_HOURS)
+        size = settings.WEATHER_BATCH_SIZE
+        batches = [missing[i : i + size] for i in range(0, len(missing), size)]
+        with ThreadPoolExecutor(max_workers=min(4, len(batches))) as pool:
+            parts = list(pool.map(lambda b: fetch_weather(b, epoch, span), batches))
+        calls = len(batches)
+        fresh = {}
+        for batch, part in zip(batches, parts):
+            for i, cell in enumerate(batch):
+                have[cell] = {k: part[k][i] for k in fields}
+                fresh[keys[cell]] = have[cell]
+        cache.set_many(fresh, timeout=30 * 60)
+
+    merged = {k: [have[cell][k] for cell in cells] for k in fields}
+    return merged | {"calls": calls, "fetched_cells": len(missing)}
 
 
 def _rank_key(r: dict) -> tuple:
@@ -104,21 +133,26 @@ def plan(origin: dict, destination: dict, departure: datetime, load_lbs: float, 
 
     start_hour = floor_hour(departure)
     hours = min(settings.MAX_FORECAST_HOURS, max(HEATMAP_HOURS, math.ceil(longest_hours) + 2))
+    # Forecasts are fetched from the current hour, so they can be shared
+    # between searches. `lead` is how many hours from now the trip starts.
+    epoch = floor_hour(timezone.now())
+    lead = max(0, round((start_hour - epoch).total_seconds() / 3600))
 
-    # Work out every place we need a forecast for, then ask once.
-    cp_step = settings.CHECKPOINT_GRID_DEGREES
+    # Checkpoints and the heatmap share one weather grid, then we ask once.
+    step = _grid_step(longest_miles)
     per_route = []
     for route in raw:
         miles, lats, lons = _checkpoints(route, float(interval))
         per_route.append((route, miles, lats, lons))
-    heat_cells, heat_step = _heat_cells(raw, longest_miles)
-    cp_cells = {_cell(lat, lon, cp_step) for _, _, lats, lons in per_route for lat, lon in zip(lats, lons)}
+    heat_cells = _heat_cells(raw, step)
+    cp_cells = {_cell(lat, lon, step) for _, _, lats, lons in per_route for lat, lon in zip(lats, lons)}
     all_cells = sorted(cp_cells | set(heat_cells))
     index = {cell: i for i, cell in enumerate(all_cells)}
-    weather = _weather_for(all_cells, start_hour, hours)
+    weather = _weather_for(all_cells, epoch, lead + hours)
+    cp_step = heat_step = step
 
     def reading(cell, hour):
-        i, h = index[cell], min(max(hour, 0), hours - 1)
+        i, h = index[cell], lead + min(max(hour, 0), hours - 1)
         return weather["wind"][i][h], weather["gust"][i][h], weather["rain"][i][h], weather["snow"][i][h], weather["temp"][i][h]
 
     routes = []
@@ -178,7 +212,7 @@ def plan(origin: dict, destination: dict, departure: datetime, load_lbs: float, 
         i = index[cell]
         heat_levels.append("".join(
             str(risk.assess(weather["wind"][i][h], weather["rain"][i][h], weather["snow"][i][h], load_lbs).level)
-            for h in range(HEATMAP_HOURS)
+            for h in range(lead, lead + HEATMAP_HOURS)
         ))
 
     return {
@@ -205,6 +239,8 @@ def plan(origin: dict, destination: dict, departure: datetime, load_lbs: float, 
             "routes_found": len(routes),
             "weather_cells": len(all_cells),
             "weather_requests": weather["calls"],
+            "weather_cells_fetched": weather["fetched_cells"],
+            "grid_degrees": step,
             "forecast_hours": hours,
         },
     }
