@@ -2,6 +2,7 @@
 __pycache__/
 *.pyc
 db.sqlite3
+!data/cities.sqlite3
 staticfiles/
 node_modules/
 .env

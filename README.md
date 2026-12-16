@@ -73,6 +73,10 @@ The app is one service: Django serves the API and the built React files
 Any host that runs `./build.sh` and then the `Procfile` command works the same
 way. Set `DJANGO_DEBUG=0`, `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`.
 
+`vercel.json` is included as well: importing the repository on Vercel runs the
+Django app as a Python function with no build step, because the built frontend
+and the cities database are both committed.
+
 ## API
 
 `POST /api/plan/`
