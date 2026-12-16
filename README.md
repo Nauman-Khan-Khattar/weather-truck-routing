@@ -57,7 +57,7 @@ FAKE_PROVIDERS=1 python manage.py runserver
 python manage.py test
 ```
 
-16 tests: every threshold in the risk table, the three load rules, the ranking
+18 tests: every threshold in the risk table, the three load rules, the ranking
 order, and the API (checkpoint spacing, ETAs, heatmap shape, bad input,
 provider failure).
 

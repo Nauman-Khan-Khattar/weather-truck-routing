@@ -11,7 +11,9 @@ from datetime import datetime, timedelta, timezone
 import requests
 from django.conf import settings
 
-from .geo import METERS_PER_MILE, decode_polyline, haversine_miles
+import numpy as np
+
+from .geo import METERS_PER_MILE, cumulative_miles, decode_polyline, haversine_miles
 
 
 class ProviderError(Exception):
@@ -78,6 +80,45 @@ def _detour_point(start, finish, side: float) -> tuple[float, float]:
     return mid_lat - d_lon * 0.12 * side, mid_lon + d_lat * 0.12 * side
 
 
+def trim_spur(route: RawRoute, via: tuple[float, float]) -> RawRoute:
+    """Cut the out-and-back stub a forced via point can leave on a route.
+
+    When the via point sits off the through road, the router drives to it and
+    straight back the same way. A driver would skip that, so the stub is
+    removed and its length and time are taken off the totals.
+    """
+    pts = np.asarray(route.points, dtype=np.float64)
+    if len(pts) < 20:
+        return route
+    v = int(haversine_miles(pts[:, 0], pts[:, 1], via[0], via[1]).argmin())
+    span = min(1500, v, len(pts) - 1 - v)
+    if span < 3:
+        return route
+    before = pts[v - span : v][::-1]          # walking back from the via point
+    after = pts[v + 1 : v + 1 + span]         # walking on from the via point
+    # Where does the way out rejoin the way in? Find pairs of points that sit
+    # on top of each other (within about 60 metres).
+    gap = haversine_miles(before[:, None, 0], before[:, None, 1], after[None, :, 0], after[None, :, 1])
+    i_back, j_fwd = np.nonzero(gap < 0.04)
+    if len(i_back) == 0:
+        return route
+    best = int(np.argmax(i_back + j_fwd))     # the pair farthest from the via point
+    i, j = v - 1 - int(i_back[best]), v + 1 + int(j_fwd[best])
+
+    cum = cumulative_miles(pts)
+    removed = float(cum[j] - cum[i])
+    if removed < 0.5 or removed > 0.3 * cum[-1]:
+        return route
+    share = removed / float(cum[-1])
+    kept = np.vstack((pts[: i + 1], pts[j:]))
+    return RawRoute(
+        points=[(float(a), float(b)) for a, b in kept],
+        distance_miles=route.distance_miles * (1 - share),
+        duration_hours=route.duration_hours * (1 - share),
+        name=route.name,
+    )
+
+
 def _overlap(a: RawRoute, b: RawRoute) -> bool:
     """Two routes are 'the same' when length and midpoint nearly match."""
     mid_a, mid_b = a.points[len(a.points) // 2], b.points[len(b.points) // 2]
@@ -100,7 +141,8 @@ def fetch_routes(start: tuple[float, float], finish: tuple[float, float], wanted
         if len(routes) >= wanted:
             break
         try:
-            extra = _osrm([start, _detour_point(start, finish, side), finish], alternatives=0)[0]
+            via = _detour_point(start, finish, side)
+            extra = trim_spur(_osrm([start, via, finish], alternatives=0)[0], via)
         except ProviderError:
             continue
         if not any(_overlap(extra, r) for r in routes):

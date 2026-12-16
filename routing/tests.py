@@ -9,7 +9,7 @@ from rest_framework.test import APIClient
 
 from routing.services import risk
 from routing.services.planner import _rank_key
-from routing.services.providers import ProviderError
+from routing.services.providers import ProviderError, RawRoute, trim_spur
 
 
 class RiskRuleTests(SimpleTestCase):
@@ -72,6 +72,29 @@ class RankingTests(SimpleTestCase):
 
     def test_no_travel_is_worse_than_severe(self):
         self.assertLess(_rank_key(self.route(severe_miles=300)), _rank_key(self.route(no_travel_miles=10)))
+
+
+class SpurTests(SimpleTestCase):
+    def line(self, a, b, n):
+        return [(a[0] + (b[0] - a[0]) * t / n, a[1] + (b[1] - a[1]) * t / n) for t in range(n)]
+
+    def test_out_and_back_stub_is_removed(self):
+        west, junction, east, via = (39.0, -100.0), (39.0, -98.0), (39.0, -96.0), (38.7, -98.0)
+        pts = (self.line(west, junction, 200) + self.line(junction, via, 60) + [via]
+               + self.line(via, junction, 60) + self.line(junction, east, 200) + [east])
+        route = RawRoute(points=pts, distance_miles=260.0, duration_hours=4.0, name="")
+        trimmed = trim_spur(route, via)
+        # About 41 of the 257 straight-line miles were the stub.
+        self.assertAlmostEqual(trimmed.distance_miles, 260 * (215.3 / 256.7), delta=3)
+        self.assertLess(trimmed.duration_hours, 3.5)
+        self.assertGreater(min(lat for lat, _ in trimmed.points), 38.95)  # the dip south is gone
+        self.assertEqual(trimmed.points[0], pts[0])
+        self.assertEqual(trimmed.points[-1], pts[-1])
+
+    def test_route_without_a_stub_is_unchanged(self):
+        pts = self.line((39.0, -100.0), (38.5, -98.0), 200) + self.line((38.5, -98.0), (39.0, -96.0), 200)
+        route = RawRoute(points=pts, distance_miles=230.0, duration_hours=3.5, name="")
+        self.assertEqual(trim_spur(route, (38.5, -98.0)), route)
 
 
 @override_settings(FAKE_PROVIDERS=True)
