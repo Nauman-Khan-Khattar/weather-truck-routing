@@ -69,8 +69,8 @@ def _detour_point(start, finish, side: float) -> tuple[float, float]:
     """A point off to one side of the straight line, to force a different road."""
     mid_lat, mid_lon = (start[0] + finish[0]) / 2, (start[1] + finish[1]) / 2
     d_lat, d_lon = finish[0] - start[0], finish[1] - start[1]
-    # Perpendicular to the direction of travel, 18% of the trip length away.
-    return mid_lat - d_lon * 0.18 * side, mid_lon + d_lat * 0.18 * side
+    # Perpendicular to the direction of travel, 12% of the trip length away.
+    return mid_lat - d_lon * 0.12 * side, mid_lon + d_lat * 0.12 * side
 
 
 def _overlap(a: RawRoute, b: RawRoute) -> bool:

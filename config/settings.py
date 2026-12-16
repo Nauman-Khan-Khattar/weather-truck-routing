@@ -168,3 +168,7 @@ WEATHER_BATCH_SIZE = 100          # locations per weather request
 CHECKPOINT_GRID_DEGREES = 0.1     # checkpoints this close share one forecast (about 7 miles)
 MAX_FORECAST_HOURS = 120
 MAX_ROUTE_POINTS = 1500           # route shape points sent to the browser
+
+# Map tile servers need to see which site is asking. Django's default
+# ("same-origin") hides that and gets the tiles blocked.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"

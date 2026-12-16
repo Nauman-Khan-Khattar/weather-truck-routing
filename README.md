@@ -159,5 +159,5 @@ rest stops are not modelled.
 
 - Routing: OSRM public server (free, no key).
 - Weather: Open-Meteo forecast API (free, no key).
-- Map tiles: OpenStreetMap.
+- Map tiles: CARTO light basemap (OpenStreetMap data).
 - City coordinates: kelvins/US-Cities-Database (MIT licence).
