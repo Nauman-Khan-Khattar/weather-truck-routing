@@ -1,0 +1,74 @@
+:root {
+  --ink: #17202a;
+  --muted: #5d6b7a;
+  --line: #dde3ea;
+  --panel: #ffffff;
+  --page: #f3f5f8;
+  --accent: #1f6feb;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--page); }
+
+.layout { display: grid; grid-template-columns: 400px minmax(0, 1fr); height: 100%; }
+.panel { background: var(--panel); border-right: 1px solid var(--line); overflow-y: auto; padding: 20px; }
+.panel h1 { font-size: 20px; margin: 0 0 6px; }
+.panel header p { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+
+.trip-form { display: grid; gap: 12px; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.field input, .field select {
+  font: inherit; font-size: 15px; color: var(--ink); padding: 9px 10px; min-height: 40px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; width: 100%;
+}
+.field input:focus-visible, .field select:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary {
+  font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 8px;
+  padding: 11px 14px; min-height: 44px; cursor: pointer;
+}
+.primary:disabled { opacity: 0.65; cursor: progress; }
+.error { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: #fdecee; color: #a4162a; font-size: 14px; }
+
+.cards { display: grid; gap: 10px; margin-top: 18px; }
+.card {
+  font: inherit; text-align: left; color: inherit; background: #fff; border: 1px solid var(--line);
+  border-radius: 10px; padding: 12px; cursor: pointer; display: grid; gap: 8px;
+}
+.card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(31, 111, 235, 0.18); }
+.card-head { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.badge { margin-left: auto; font-size: 12px; font-weight: 600; color: #0f6b3a; background: #e3f5ea; border-radius: 999px; padding: 2px 9px; }
+.card-facts, .card-risk { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.risk-bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--line); }
+.risk-bar span { min-width: 2px; }
+.why { font-size: 14px; background: var(--page); border-radius: 10px; padding: 12px; }
+.why ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; }
+.warning { margin: 8px 0 0; color: #8a4b00; font-weight: 600; }
+
+.map-area { position: relative; min-height: 0; }
+.map { position: absolute; inset: 0; }
+.heat-controls {
+  position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 1000;
+  width: min(560px, calc(100% - 32px)); background: rgba(255, 255, 255, 0.96); border: 1px solid var(--line);
+  border-radius: 12px; padding: 10px 14px; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.15); display: grid; gap: 6px;
+}
+.heat-top { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.heat-time { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+.check { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.small { font: inherit; font-size: 13px; padding: 4px 12px; min-height: 30px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+.heat-controls input[type='range'] { width: 100%; accent-color: var(--accent); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+.busy {
+  position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 1000; background: #17202a; color: #fff;
+  padding: 8px 16px; border-radius: 999px; font-size: 14px;
+}
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 70vh; height: auto; }
+  .panel { border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+  .map-area { height: 70vh; }
+}
