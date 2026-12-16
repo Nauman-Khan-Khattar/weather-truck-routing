@@ -73,6 +73,19 @@ The app is one service: Django serves the API and the built React files
 Any host that runs `./build.sh` and then the `Procfile` command works the same
 way. Set `DJANGO_DEBUG=0`, `DJANGO_SECRET_KEY` and `DJANGO_ALLOWED_HOSTS`.
 
+### On your own server (Docker + Caddy)
+
+```bash
+git clone https://github.com/Nauman-Khan-Khattar/weather-truck-routing.git
+cd weather-truck-routing
+./deploy/install.sh --caddy
+```
+
+This builds the image, runs it on `127.0.0.1:8010`, adds a site to Caddy and
+reloads it. With no hostname it uses `<server-ip>.sslip.io`, which needs no
+DNS record and still gets HTTPS. Pass your own hostname as the first argument
+to use a subdomain instead.
+
 `vercel.json` is included as well: importing the repository on Vercel runs the
 Django app as a Python function with no build step, because the built frontend
 and the cities database are both committed.
